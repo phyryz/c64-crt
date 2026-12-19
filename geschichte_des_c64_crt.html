@@ -1,0 +1,1357 @@
+<!DOCTYPE html>
+<!--
+  =====================================================================
+  COMMODORE 64 — GESCHICHTE IM 80ER-RÖHRENMONITOR-STIL (CRT)
+  =====================================================================
+  Manifest:
+  - Architektur: Eigenständige, offline lauffähige Single-File-HTML-App
+  - Folien: 4 (Titel, Hardware & Durchbruch, Aufstieg & Varianten, Vermächtnis)
+  - Farbpalette: Strikt die 16 C64-Colodore-Farben
+  - CRT-System: Adaptiver Modus AUTO (low = roh, high = klar) sowie ROH / KLAR
+  - Barrierefreiheit: ARIA-Landmarks, live-region, reduced-motion, :focus-visible
+  - Navigation: Klick, Touch-Swipe, Pfeiltasten, Leertaste, Bild ↑/↓, Pos1/Ende, 1–4
+  =====================================================================
+-->
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Die Geschichte des C64 — CRT-Präsentation</title>
+
+  <!-- Google Fonts mit robusten lokalen Monospace-Fallbacks -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Pixelify+Sans:wght@500;600;700&family=Press+Start+2P&family=Silkscreen:wght@400;700&family=VT323&display=swap" rel="stylesheet">
+
+  <style>
+    /* =================================================================
+       1. CSS-TOKENS (Strikt die 16 C64-Colodore-Farben)
+       ================================================================= */
+    :root {
+      --c64-black:  #000000;
+      --c64-white:  #FFFFFF;
+      --c64-red:    #813338;
+      --c64-cyan:   #75CEC8;
+      --c64-purple: #8E3C97;
+      --c64-green:  #56AC4D;
+      --c64-blue:   #2E2C9B;
+      --c64-yellow: #EDF171;
+      --c64-orange: #8E5029;
+      --c64-brown:  #553800;
+      --c64-lred:   #C46C71;
+      --c64-dgrey:  #4A4A4A;
+      --c64-mgrey:  #7B7B7B;
+      --c64-lgreen: #A9FF9F;
+      --c64-lblue:  #706DEB;
+      --c64-lgrey:  #B2B2B2;
+
+      /* Typografie-Stacks */
+      --font-pixel-accent: 'Press Start 2P', 'Courier New', monospace;
+      --font-badge: 'Silkscreen', 'Courier New', monospace;
+      --font-headline: 'Pixelify Sans', 'Courier New', monospace;
+      --font-terminal: 'VT323', 'Courier New', monospace;
+      --font-body: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      /* CRT-Dynamische Intensitäts-Variablen (werden per Zustand überschrieben) */
+      --scanline-size: 3px;
+      --scanline-opacity: 0.14;
+      --slotmask-opacity: 0.05;
+      --headline-glow: 0 0 8px rgba(117, 206, 200, 0.35);
+      --chroma-shadow: -0.7px 0 0 rgba(196, 108, 113, 0.45), 0.7px 0 0 rgba(117, 206, 200, 0.45);
+      --text-glow: none;
+    }
+
+    /* =================================================================
+       2. BASE & RESET
+       ================================================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100dvh;
+      background-color: var(--c64-black);
+      color: var(--c64-lgrey);
+      font-family: var(--font-body);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(0.75rem, 2vw, 1.5rem);
+      gap: 0.85rem;
+    }
+
+    /* Barrierefreie Fokus-Ringe */
+    :focus-visible {
+      outline: 3px solid var(--c64-yellow);
+      outline-offset: 2px;
+      box-shadow: 0 0 0 5px rgba(0, 0, 0, 0.9);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* =================================================================
+       3. LAYOUT: CRT-BÜHNE & MONITORRAHMEN
+       ================================================================= */
+    .stage-wrapper {
+      width: 100%;
+      max-width: 1120px;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    /* Dünner, eleganter CRT-Gehäuserand */
+    .crt-bezel {
+      position: relative;
+      width: 100%;
+      padding: clamp(10px, 1.4vw, 16px);
+      background-color: #161616; /* Dezente Schattenstufe von #000000/#4A4A4A via border */
+      background: linear-gradient(145deg, var(--c64-dgrey) 0%, var(--c64-black) 100%);
+      border: 2px solid var(--c64-dgrey);
+      border-radius: 34px / 28px;
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.95),
+        inset 0 2px 4px rgba(255, 255, 255, 0.14),
+        inset 0 -3px 8px rgba(0, 0, 0, 0.9);
+    }
+
+    /* Gewölbte innere Bildröhre */
+    .crt-screen {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-height: calc(100dvh - 118px);
+      background-color: var(--c64-lblue); /* Klassischer C64-Außenrahmen */
+      border-radius: 28px / 22px;
+      padding: clamp(12px, 2.2vw, 24px);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      border: 2px solid var(--c64-black);
+      box-shadow: inset 0 0 65px rgba(0, 0, 0, 0.58);
+    }
+
+    /* Innere blaue C64-Bildschirmfläche */
+    .c64-inner-border {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      background-color: var(--c64-blue);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Folien-Container */
+    .slides-viewport {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      padding: clamp(1rem, 2.6vw, 2.15rem) clamp(1.1rem, 3vw, 2.6rem);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform: scale(0.985);
+      transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s ease;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--c64-lblue) var(--c64-blue);
+    }
+
+    .slide.is-active {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transform: scale(1);
+    }
+
+    /* =================================================================
+       4. CRT-EFFEKTE & ADAPTIVE INTENSITÄT
+       Alle Overlays haben zwingend pointer-events: none
+       ================================================================= */
+    .crt-overlay-scanlines,
+    .crt-overlay-slotmask,
+    .crt-overlay-vignette,
+    .crt-overlay-glare {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      border-radius: inherit;
+    }
+
+    /* Feine horizontale Scanlines */
+    .crt-overlay-scanlines {
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent calc(var(--scanline-size) - 1px),
+        rgba(0, 0, 0, var(--scanline-opacity)) calc(var(--scanline-size) - 1px),
+        rgba(0, 0, 0, var(--scanline-opacity)) var(--scanline-size)
+      );
+    }
+
+    /* Dezentes RGB-Slot-Masken-Raster */
+    .crt-overlay-slotmask {
+      background: repeating-linear-gradient(
+        to right,
+        rgba(196, 108, 113, var(--slotmask-opacity)) 0px,
+        rgba(86, 172, 77, var(--slotmask-opacity)) 1px,
+        rgba(117, 206, 200, var(--slotmask-opacity)) 2px,
+        transparent 3px
+      );
+      opacity: 0.9;
+    }
+
+    /* Innere Röhren-Vignette */
+    .crt-overlay-vignette {
+      box-shadow: inset 0 0 65px rgba(0, 0, 0, 0.58);
+      z-index: 21;
+    }
+
+    /* Subtile Glasreflexion oben links */
+    .crt-overlay-glare {
+      background: radial-gradient(
+        ellipse at 18% 12%,
+        rgba(255, 255, 255, 0.085) 0%,
+        rgba(255, 255, 255, 0.025) 28%,
+        transparent 58%
+      );
+      z-index: 22;
+    }
+
+    /* Adaptive Modi über data-crt-effective auf .crt-screen */
+    .crt-screen[data-crt-effective="low"] {
+      --scanline-size: 2.5px;
+      --scanline-opacity: 0.22;
+      --slotmask-opacity: 0.07;
+      --headline-glow: 0 0 12px rgba(117, 206, 200, 0.55), 0 0 24px rgba(112, 109, 235, 0.45);
+      --chroma-shadow: -0.8px 0 0 rgba(196, 108, 113, 0.72), 0.8px 0 0 rgba(117, 206, 200, 0.72);
+      --text-glow: 0 0 5px rgba(255, 255, 255, 0.25);
+    }
+
+    .crt-screen[data-crt-effective="high"] {
+      --scanline-size: 3.5px;
+      --scanline-opacity: 0.09;
+      --slotmask-opacity: 0.03;
+      --headline-glow: 0 0 2px rgba(117, 206, 200, 0.28);
+      --chroma-shadow: none;
+      --text-glow: none;
+    }
+
+    /* Ganz leichte Raster-Weichheit auf großen Überschriften im ROH/low Modus */
+    .crt-screen[data-crt-effective="low"] .slide-title,
+    .crt-screen[data-crt-effective="low"] .hero-title {
+      filter: blur(0.18px);
+    }
+
+    /* Animationen nur bei prefers-reduced-motion: no-preference */
+    @media (prefers-reduced-motion: no-preference) {
+      @keyframes cursorBlink {
+        0%, 49% { opacity: 1; }
+        50%, 100% { opacity: 0; }
+      }
+
+      @keyframes subtlePhosphorFlicker {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.985; }
+        75% { opacity: 0.992; }
+      }
+
+      @keyframes crtPowerOn {
+        0% { transform: scaleY(0.06) scaleX(0.95); filter: brightness(2.2); opacity: 0.4; }
+        45% { transform: scaleY(1.02) scaleX(1.01); filter: brightness(1.3); opacity: 1; }
+        100% { transform: scaleY(1) scaleX(1); filter: brightness(1); opacity: 1; }
+      }
+
+      .cursor-block {
+        animation: cursorBlink 1.05s steps(1, end) infinite;
+      }
+
+      .crt-screen {
+        animation: crtPowerOn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+
+      .crt-overlay-scanlines {
+        animation: subtlePhosphorFlicker 4.5s infinite ease-in-out;
+      }
+    }
+
+    /* =================================================================
+       5. KOMPONENTEN & FOLIEN-TYPOGRAFIE
+       ================================================================= */
+    .slide-header {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .badge {
+      align-self: flex-start;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-family: var(--font-badge);
+      font-size: clamp(0.68rem, 1vw, 0.78rem);
+      letter-spacing: 0.05em;
+      color: var(--c64-black);
+      background-color: var(--c64-cyan);
+      padding: 0.28rem 0.65rem;
+      border: 2px solid var(--c64-white);
+      box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55);
+    }
+
+    .slide-title {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: clamp(1.55rem, 3.2vw, 2.55rem);
+      line-height: 1.08;
+      color: var(--c64-white);
+      text-shadow: var(--chroma-shadow), var(--headline-glow);
+      letter-spacing: 0.01em;
+    }
+
+    .terminal-line {
+      font-family: var(--font-terminal);
+      font-size: clamp(1.25rem, 2vw, 1.55rem);
+      line-height: 1.15;
+      color: var(--c64-lblue);
+      text-shadow: var(--text-glow);
+    }
+
+    .cursor-block {
+      display: inline-block;
+      width: 0.62em;
+      height: 0.92em;
+      background-color: var(--c64-cyan);
+      vertical-align: -0.12em;
+      margin-left: 0.15rem;
+      box-shadow: 0 0 6px var(--c64-lblue);
+    }
+
+    /* ----- Folie 1: Titel ----- */
+    .slide-title-screen {
+      align-items: center;
+      text-align: center;
+      justify-content: space-between;
+    }
+
+    .boot-header {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+      width: 100%;
+    }
+
+    .boot-header .terminal-line {
+      color: var(--c64-white);
+      letter-spacing: 0.04em;
+    }
+
+    .boot-ready {
+      align-self: flex-start;
+      margin-top: 0.25rem;
+      font-family: var(--font-terminal);
+      font-size: 1.4rem;
+      color: var(--c64-lblue);
+    }
+
+    .hero-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.7rem;
+      my: auto;
+    }
+
+    .hero-title {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: clamp(2.1rem, 4.8vw, 3.85rem);
+      line-height: 1.02;
+      color: var(--c64-white);
+      text-shadow: var(--chroma-shadow), var(--headline-glow);
+      letter-spacing: 0.02em;
+    }
+
+    .hero-subtitle {
+      font-family: var(--font-terminal);
+      font-size: clamp(1.35rem, 2.3vw, 1.85rem);
+      color: var(--c64-yellow);
+      text-shadow: var(--text-glow);
+    }
+
+    .hero-svg-box {
+      width: min(310px, 68vw);
+      margin-top: 0.2rem;
+    }
+
+    .hero-prompt {
+      font-family: var(--font-pixel-accent);
+      font-size: clamp(0.68rem, 1.1vw, 0.85rem);
+      color: var(--c64-lgreen);
+      background-color: rgba(0, 0, 0, 0.35);
+      border: 2px solid var(--c64-lgreen);
+      padding: 0.5rem 1rem;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .hero-prompt:hover {
+      background-color: var(--c64-lgreen);
+      color: var(--c64-black);
+    }
+
+    /* ----- Folie 2: Hardware & Palette ----- */
+    .slide2-grid {
+      display: grid;
+      grid-template-columns: 1.18fr 0.82fr;
+      gap: clamp(0.85rem, 2vw, 1.5rem);
+      align-items: stretch;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .spec-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.52rem;
+      justify-content: center;
+    }
+
+    .spec-card {
+      background-color: rgba(0, 0, 0, 0.36);
+      border: 2px solid var(--c64-cyan);
+      padding: 0.58rem 0.85rem;
+      font-family: var(--font-body);
+      font-size: clamp(0.76rem, 1.05vw, 0.88rem);
+      line-height: 1.5;
+      color: var(--c64-white);
+      box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45);
+    }
+
+    .spec-card strong {
+      color: var(--c64-yellow);
+      font-weight: 700;
+    }
+
+    .palette-panel {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background-color: rgba(0, 0, 0, 0.42);
+      border: 2px solid var(--c64-lgrey);
+      padding: 0.8rem;
+      gap: 0.65rem;
+    }
+
+    .palette-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-badge);
+      font-size: 0.72rem;
+      color: var(--c64-cyan);
+    }
+
+    .palette-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.42rem;
+    }
+
+    .swatch-btn {
+      aspect-ratio: 1.45 / 1;
+      border: 2px solid var(--c64-black);
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+
+    .swatch-btn:hover,
+    .swatch-btn.is-selected {
+      transform: translateY(-2px);
+      border-color: var(--c64-white);
+      box-shadow: 0 0 0 2px var(--c64-yellow);
+      z-index: 2;
+    }
+
+    .palette-inspector {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      background-color: var(--c64-black);
+      border: 2px solid var(--c64-dgrey);
+      padding: 0.55rem 0.7rem;
+      min-height: 76px;
+    }
+
+    .inspector-text {
+      display: flex;
+      flex-direction: column;
+      gap: 0.18rem;
+      font-family: var(--font-body);
+      font-size: 0.74rem;
+      line-height: 1.35;
+    }
+
+    .inspector-code {
+      font-family: var(--font-pixel-accent);
+      font-size: 0.62rem;
+      color: var(--c64-yellow);
+    }
+
+    .inspector-usage {
+      color: var(--c64-lgrey);
+    }
+
+    .sprite-preview {
+      flex-shrink: 0;
+      width: 56px;
+      height: 56px;
+      background-color: #111111;
+      border: 2px solid var(--c64-dgrey);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+    }
+
+    /* ----- Folie 3: Zeitstrahl ----- */
+    .timeline-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.65rem 0.9rem;
+      flex: 1;
+      align-content: center;
+    }
+
+    .timeline-card {
+      background-color: rgba(0, 0, 0, 0.36);
+      border-left: 5px solid var(--c64-lgreen);
+      border-top: 1px solid rgba(117, 206, 200, 0.35);
+      border-right: 1px solid rgba(117, 206, 200, 0.35);
+      border-bottom: 1px solid rgba(117, 206, 200, 0.35);
+      padding: 0.62rem 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.28rem;
+    }
+
+    .timeline-card:last-child {
+      grid-column: span 2;
+      border-left-color: var(--c64-lred);
+    }
+
+    .timeline-year {
+      font-family: var(--font-pixel-accent);
+      font-size: clamp(0.62rem, 0.9vw, 0.72rem);
+      color: var(--c64-yellow);
+      letter-spacing: 0.04em;
+    }
+
+    .timeline-name {
+      font-family: var(--font-headline);
+      font-size: clamp(1rem, 1.4vw, 1.18rem);
+      color: var(--c64-white);
+      font-weight: 700;
+    }
+
+    .timeline-desc {
+      font-family: var(--font-body);
+      font-size: clamp(0.75rem, 0.98vw, 0.85rem);
+      line-height: 1.5;
+      color: var(--c64-lgrey);
+    }
+
+    .status-banner {
+      margin-top: 0.75rem;
+      background-color: var(--c64-orange);
+      border: 2px solid var(--c64-yellow);
+      color: var(--c64-yellow);
+      font-family: var(--font-body);
+      font-size: clamp(0.75rem, 1vw, 0.84rem);
+      font-weight: 600;
+      padding: 0.5rem 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    /* ----- Folie 4: Vermächtnis ----- */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: clamp(0.7rem, 1.8vw, 1.25rem);
+      my: auto;
+      flex: 1;
+      align-content: center;
+    }
+
+    .kpi-card {
+      background-color: rgba(0, 0, 0, 0.42);
+      border: 3px solid var(--c64-cyan);
+      padding: clamp(0.9rem, 1.8vw, 1.35rem) clamp(0.75rem, 1.4vw, 1.1rem);
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      text-align: center;
+      justify-content: center;
+      box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.55);
+    }
+
+    .kpi-card:nth-child(2) {
+      border-color: var(--c64-yellow);
+    }
+
+    .kpi-card:nth-child(3) {
+      border-color: var(--c64-lgreen);
+    }
+
+    .kpi-number {
+      font-family: var(--font-pixel-accent);
+      font-size: clamp(0.92rem, 1.7vw, 1.32rem);
+      line-height: 1.35;
+      color: var(--c64-white);
+      text-shadow: var(--chroma-shadow), var(--headline-glow);
+    }
+
+    .kpi-text {
+      font-family: var(--font-terminal);
+      font-size: clamp(1.25rem, 1.9vw, 1.5rem);
+      line-height: 1.22;
+      color: var(--c64-lgrey);
+    }
+
+    .closing-terminal {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 0.9rem;
+      background-color: rgba(0, 0, 0, 0.46);
+      border: 2px solid var(--c64-lblue);
+      padding: 0.75rem 1.05rem;
+    }
+
+    .closing-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 0.08rem;
+      font-family: var(--font-terminal);
+      font-size: clamp(1.25rem, 1.9vw, 1.5rem);
+      line-height: 1.12;
+      color: var(--c64-white);
+    }
+
+    .restart-btn {
+      font-family: var(--font-badge);
+      font-size: 0.78rem;
+      color: var(--c64-black);
+      background-color: var(--c64-yellow);
+      border: 2px solid var(--c64-white);
+      padding: 0.55rem 0.95rem;
+      cursor: pointer;
+      box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.6);
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+
+    .restart-btn:hover {
+      background-color: var(--c64-lgreen);
+      transform: translateY(-1px);
+    }
+
+    /* =================================================================
+       6. STEUERLEISTE UNTER DEM MONITOR
+       ================================================================= */
+    .control-bar {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem 1rem;
+      background-color: var(--c64-black);
+      border: 2px solid var(--c64-dgrey);
+      border-radius: 12px;
+      padding: 0.55rem 0.9rem;
+      font-family: var(--font-badge);
+      font-size: 0.72rem;
+      color: var(--c64-lgrey);
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .ctrl-btn {
+      font-family: var(--font-badge);
+      font-size: 0.72rem;
+      color: var(--c64-white);
+      background-color: #161616;
+      border: 2px solid var(--c64-mgrey);
+      padding: 0.35rem 0.65rem;
+      cursor: pointer;
+      border-radius: 6px;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .ctrl-btn:hover:not(:disabled) {
+      border-color: var(--c64-cyan);
+      color: var(--c64-cyan);
+    }
+
+    .ctrl-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .slide-dots {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .dot-btn {
+      width: 28px;
+      height: 28px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-badge);
+      font-size: 0.7rem;
+      color: var(--c64-lgrey);
+      background-color: transparent;
+      border: 2px solid var(--c64-dgrey);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .dot-btn.is-active {
+      background-color: var(--c64-lblue);
+      border-color: var(--c64-white);
+      color: var(--c64-white);
+    }
+
+    .slide-counter {
+      color: var(--c64-yellow);
+      margin-left: 0.25rem;
+    }
+
+    .keyboard-hint {
+      font-family: var(--font-body);
+      font-size: 0.7rem;
+      color: var(--c64-mgrey);
+    }
+
+    .mode-switch {
+      display: inline-flex;
+      align-items: center;
+      border: 2px solid var(--c64-dgrey);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .mode-btn {
+      font-family: var(--font-badge);
+      font-size: 0.68rem;
+      color: var(--c64-lgrey);
+      background-color: transparent;
+      border: 0;
+      padding: 0.32rem 0.55rem;
+      cursor: pointer;
+    }
+
+    .mode-btn.is-active {
+      background-color: var(--c64-cyan);
+      color: var(--c64-black);
+    }
+
+    /* =================================================================
+       7. RESPONSIVE ANPASSUNGEN
+       ================================================================= */
+    @media (max-width: 900px) {
+      .crt-screen {
+        aspect-ratio: auto;
+        min-height: 540px;
+        max-height: none;
+      }
+
+      .slide {
+        position: relative;
+        display: none;
+      }
+
+      .slide.is-active {
+        display: flex;
+      }
+
+      .slide2-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .timeline-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .timeline-card:last-child {
+        grid-column: span 1;
+      }
+
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .keyboard-hint {
+        display: none;
+      }
+    }
+
+    @media (max-width: 520px) {
+      body {
+        padding: 0.45rem;
+      }
+
+      .crt-bezel {
+        border-radius: 20px;
+        padding: 8px;
+      }
+
+      .crt-screen {
+        border-radius: 16px;
+        padding: 10px;
+      }
+
+      .control-bar {
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage-wrapper">
+    <!-- Bildschirmleser-Ansage für Folienwechsel -->
+    <div id="live-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- Hauptbühne: CRT-Röhrenmonitor -->
+    <main class="crt-bezel" aria-label="CRT-Präsentation: Die Geschichte des Commodore 64">
+      <div class="crt-screen" id="crt-screen" data-crt-effective="low">
+        <div class="c64-inner-border">
+          <div class="slides-viewport" id="slides-viewport">
+
+            <!-- =========================================================
+                 FOLIE 1: TITEL (data-density="low" -> roh & authentisch)
+                 ========================================================= -->
+            <section class="slide slide-title-screen is-active" id="slide-1" data-slide-index="0" data-density="low" aria-label="Folie 1 von 4: Titelbildschirm">
+              <header class="boot-header">
+                <p class="terminal-line">**** COMMODORE 64 BASIC V2 ****</p>
+                <p class="terminal-line">64K RAM SYSTEM &nbsp;38911 BASIC BYTES FREE</p>
+                <p class="boot-ready">READY.<span class="cursor-block" aria-hidden="true"></span></p>
+              </header>
+
+              <div class="hero-center">
+                <h1 class="hero-title">DIE GESCHICHTE DES C64</h1>
+                <p class="hero-subtitle">1982 - 1994 · Der „Brotkasten“, der eine Ära prägte</p>
+
+                <!-- Minimalistische Pixel-SVG des klassischen C64-Brotkastens (nur C64-Farben) -->
+                <div class="hero-svg-box" aria-hidden="true">
+                  <svg viewBox="0 0 160 64" width="100%" height="auto" shape-rendering="crispEdges" role="img" aria-label="Pixel-Illustration eines Commodore 64 Brotkastens">
+                    <!-- Schatten -->
+                    <rect x="12" y="54" width="136" height="6" fill="#000000" />
+                    <!-- Gehäuse Grundkörper -->
+                    <rect x="10" y="12" width="140" height="42" fill="#B2B2B2" />
+                    <rect x="10" y="12" width="140" height="4" fill="#FFFFFF" />
+                    <rect x="10" y="48" width="140" height="6" fill="#7B7B7B" />
+                    <!-- Lüftungsschlitze oben -->
+                    <rect x="18" y="18" width="54" height="3" fill="#4A4A4A" />
+                    <rect x="18" y="23" width="54" height="3" fill="#4A4A4A" />
+                    <rect x="88" y="18" width="54" height="3" fill="#4A4A4A" />
+                    <!-- Regenbogen-Badge -->
+                    <rect x="18" y="28" width="10" height="2" fill="#C46C71" />
+                    <rect x="28" y="28" width="10" height="2" fill="#EDF171" />
+                    <rect x="38" y="28" width="10" height="2" fill="#56AC4D" />
+                    <rect x="48" y="28" width="10" height="2" fill="#75CEC8" />
+                    <!-- Power-LED -->
+                    <rect x="134" y="22" width="6" height="6" fill="#C46C71" />
+                    <!-- Tastaturfeld -->
+                    <rect x="16" y="34" width="128" height="14" fill="#4A4A4A" />
+                    <!-- Tastenreihen -->
+                    <rect x="19" y="36" width="8" height="3" fill="#553800" />
+                    <rect x="29" y="36" width="8" height="3" fill="#553800" />
+                    <rect x="39" y="36" width="8" height="3" fill="#553800" />
+                    <rect x="49" y="36" width="8" height="3" fill="#553800" />
+                    <rect x="59" y="36" width="8" height="3" fill="#553800" />
+                    <rect x="69" y="36" width="8" height="3" fill="#553800" />
+                    <rect x="79" y="36" width="8" height="3" fill="#553800" />
+                    <rect x="89" y="36" width="8" height="3" fill="#553800" />
+                    <rect x="99" y="36" width="8" height="3" fill="#553800" />
+                    <rect x="109" y="36" width="8" height="3" fill="#553800" />
+                    <!-- Funktionstasten rechts -->
+                    <rect x="122" y="36" width="18" height="10" fill="#7B7B7B" />
+                    <rect x="124" y="37" width="14" height="2" fill="#4A4A4A" />
+                    <rect x="124" y="40" width="14" height="2" fill="#4A4A4A" />
+                    <rect x="124" y="43" width="14" height="2" fill="#4A4A4A" />
+                    <!-- Leertaste -->
+                    <rect x="34" y="43" width="66" height="3" fill="#553800" />
+                    <rect x="19" y="40" width="98" height="2" fill="#553800" />
+                  </svg>
+                </div>
+              </div>
+
+              <button type="button" class="hero-prompt" data-action="next">
+                [ ENTER / → ] STARTEN
+              </button>
+            </section>
+
+            <!-- =========================================================
+                 FOLIE 2: HARDWARE & DURCHBRUCH (data-density="high")
+                 ========================================================= -->
+            <section class="slide" id="slide-2" data-slide-index="1" data-density="high" aria-label="Folie 2 von 4: Hardware und Durchbruch">
+              <header class="slide-header">
+                <span class="badge">02 // ARCHITEKTUR 1982–1983</span>
+                <h2 class="slide-title">Technik für das Wohnzimmer</h2>
+              </header>
+
+              <div class="slide2-grid">
+                <div class="spec-list">
+                  <div class="spec-card"><strong>Start:</strong> CES Las Vegas (Jan. 1982), US-Start Aug. 1982 (595 US-$), Deutschland 1983 (1.495 DM)</div>
+                  <div class="spec-card"><strong>CPU:</strong> MOS 6510 · ca. 1 MHz (PAL 0,985 MHz / NTSC 1,023 MHz)</div>
+                  <div class="spec-card"><strong>Speicher:</strong> 64 KB RAM (38.911 Bytes frei in BASIC V2) · 20 KB ROM</div>
+                  <div class="spec-card"><strong>Grafik (VIC-II):</strong> Al Charpentier &amp; Charles Winterble · 16 Farben, 320×200 / 160×200 px, 8 Hardware-Sprites</div>
+                  <div class="spec-card"><strong>Sound (SID 6581):</strong> Bob Yannes · 3 Stimmen, 4 Wellenformen, ADSR-Hüllkurve, programmierbare Filter</div>
+                </div>
+
+                <aside class="palette-panel" aria-label="Interaktive VIC-II Farbpalette">
+                  <div class="palette-heading">
+                    <span>VIC-II FARBPALETTE</span>
+                    <span>4×4 MATRIX</span>
+                  </div>
+
+                  <div class="palette-grid" id="palette-grid"></div>
+
+                  <div class="palette-inspector" id="palette-inspector" aria-live="polite">
+                    <div class="inspector-text">
+                      <span class="inspector-code" id="inspector-code">06 BLAU · #2E2C9B</span>
+                      <span class="inspector-usage" id="inspector-usage">Standard-Bildschirmfläche</span>
+                    </div>
+                    <div class="sprite-preview" title="8x8 Pixel-Sprite Vorschau">
+                      <svg viewBox="0 0 8 8" width="42" height="42" shape-rendering="crispEdges" aria-hidden="true">
+                        <g id="sprite-pixels" fill="#75CEC8">
+                          <rect x="3" y="0" width="2" height="1" />
+                          <rect x="2" y="1" width="4" height="1" />
+                          <rect x="1" y="2" width="6" height="1" />
+                          <rect x="0" y="3" width="2" height="2" />
+                          <rect x="3" y="3" width="2" height="2" />
+                          <rect x="6" y="3" width="2" height="2" />
+                          <rect x="1" y="5" width="6" height="1" />
+                          <rect x="1" y="6" width="1" height="1" />
+                          <rect x="6" y="6" width="1" height="1" />
+                          <rect x="2" y="7" width="1" height="1" />
+                          <rect x="5" y="7" width="1" height="1" />
+                        </g>
+                      </svg>
+                    </div>
+                  </div>
+                </aside>
+              </div>
+            </section>
+
+            <!-- =========================================================
+                 FOLIE 3: AUFSTIEG & VARIANTEN (data-density="high")
+                 ========================================================= -->
+            <section class="slide" id="slide-3" data-slide-index="2" data-density="high" aria-label="Folie 3 von 4: Aufstieg und Varianten">
+              <header class="slide-header">
+                <span class="badge">03 // EVOLUTION 1982–1990</span>
+                <h2 class="slide-title">Vom Brotkasten zum Massenphänomen</h2>
+              </header>
+
+              <div class="timeline-grid">
+                <article class="timeline-card">
+                  <span class="timeline-year">1982 / 83</span>
+                  <h3 class="timeline-name">Ur-C64 („Brotkasten“)</h3>
+                  <p class="timeline-desc">Graubeiges Gehäuse, Erweiterungen wie Datasette 1530 und Floppy 1541. Durch einen aggressiven Preiskrieg sank der US-Preis bis Mai 1983 auf ca. 250 US-$.</p>
+                </article>
+
+                <article class="timeline-card">
+                  <span class="timeline-year">1983</span>
+                  <h3 class="timeline-name">SX-64</h3>
+                  <p class="timeline-desc">Tragbarer C64 mit eingebautem kleinem Farbmonitor und Diskettenlaufwerk.</p>
+                </article>
+
+                <article class="timeline-card">
+                  <span class="timeline-year">1986</span>
+                  <h3 class="timeline-name">C64C (C64-II)</h3>
+                  <p class="timeline-desc">Flacheres, modernes Gehäuse im Stil des C128; später mit überarbeiteter Platine und dem HMOS-Soundchip SID 8580.</p>
+                </article>
+
+                <article class="timeline-card">
+                  <span class="timeline-year">1987</span>
+                  <h3 class="timeline-name">„Aldi-C64“</h3>
+                  <p class="timeline-desc">Günstige Sonderedition im alten Gehäuse mit hellen Tasten für den deutschen Discounter, bekannt durch die Zeitschrift <em>64'er</em>.</p>
+                </article>
+
+                <article class="timeline-card">
+                  <span class="timeline-year">1988–1990</span>
+                  <h3 class="timeline-name">C64G &amp; Games System</h3>
+                  <p class="timeline-desc">Kostenreduzierter C64G (1988) und eine reine Spielekonsole ohne Tastatur (C64 GS, 1990).</p>
+                </article>
+              </div>
+
+              <div class="status-banner" role="note">
+                <span>★</span>
+                <span>Tipp: Über 80 % des Commodore-Umsatzes Anfang der 90er kamen aus Europa.</span>
+              </div>
+            </section>
+
+            <!-- =========================================================
+                 FOLIE 4: ABSCHIED & VERMÄCHTNIS (data-density="low")
+                 ========================================================= -->
+            <section class="slide" id="slide-4" data-slide-index="3" data-density="low" aria-label="Folie 4 von 4: Abschied und Vermächtnis">
+              <header class="slide-header">
+                <span class="badge">04 // VERMÄCHTNIS</span>
+                <h2 class="slide-title">Ende einer Ära – Kult ohne Ablaufdatum</h2>
+              </header>
+
+              <div class="kpi-grid">
+                <article class="kpi-card">
+                  <p class="kpi-number">APRIL 1994</p>
+                  <p class="kpi-text">Produktionsende nach knapp 12 Jahren (Konkurs von Commodore)</p>
+                </article>
+
+                <article class="kpi-card">
+                  <p class="kpi-number">12,5–17 MIO.</p>
+                  <p class="kpi-text">Verkaufte Geräte (Guinness World Records: 12,5 Mio. als meistverkaufter Desktop-Computer; andere Schätzungen bis 17 Mio.+)</p>
+                </article>
+
+                <article class="kpi-card">
+                  <p class="kpi-number">80ER-KULT</p>
+                  <p class="kpi-text">Geburtsstunde der Demoszene &amp; lebendige SID-Musik-Community (z. B. High Voltage SID Collection)</p>
+                </article>
+              </div>
+
+              <footer class="closing-terminal">
+                <div class="closing-lines">
+                  <span>LOAD "*",8,1</span>
+                  <span>SEARCHING FOR *</span>
+                  <span>READY.<span class="cursor-block" aria-hidden="true"></span></span>
+                </div>
+                <button type="button" class="restart-btn" data-action="restart">↺ NEU STARTEN</button>
+              </footer>
+            </section>
+
+          </div><!-- /slides-viewport -->
+
+          <!-- CRT-Overlays (zwingend pointer-events: none) -->
+          <div class="crt-overlay-scanlines" aria-hidden="true"></div>
+          <div class="crt-overlay-slotmask" aria-hidden="true"></div>
+        </div><!-- /c64-inner-border -->
+
+        <!-- Äußere Glas-Overlays über gesamter Bildröhre -->
+        <div class="crt-overlay-vignette" aria-hidden="true"></div>
+        <div class="crt-overlay-glare" aria-hidden="true"></div>
+      </div><!-- /crt-screen -->
+    </main>
+
+    <!-- Ruhige, schmale Steuerleiste -->
+    <nav class="control-bar" aria-label="Präsentationssteuerung">
+      <div class="control-group">
+        <button type="button" class="ctrl-btn" data-action="prev" id="btn-prev" aria-label="Vorherige Folie">← ZURÜCK</button>
+        <div class="slide-dots" role="tablist" aria-label="Folienauswahl">
+          <button type="button" class="dot-btn is-active" data-action="goto" data-target="0" role="tab" aria-selected="true" aria-label="Folie 1">1</button>
+          <button type="button" class="dot-btn" data-action="goto" data-target="1" role="tab" aria-selected="false" aria-label="Folie 2">2</button>
+          <button type="button" class="dot-btn" data-action="goto" data-target="2" role="tab" aria-selected="false" aria-label="Folie 3">3</button>
+          <button type="button" class="dot-btn" data-action="goto" data-target="3" role="tab" aria-selected="false" aria-label="Folie 4">4</button>
+        </div>
+        <button type="button" class="ctrl-btn" data-action="next" id="btn-next" aria-label="Nächste Folie">WEITER →</button>
+        <span class="slide-counter" id="slide-counter">FOLIE 1/4</span>
+      </div>
+
+      <span class="keyboard-hint">← → / Leertaste · 1–4</span>
+
+      <div class="control-group" role="group" aria-label="CRT-Intensität">
+        <span>CRT:</span>
+        <div class="mode-switch">
+          <button type="button" class="mode-btn is-active" data-action="mode" data-mode="auto">AUTO</button>
+          <button type="button" class="mode-btn" data-action="mode" data-mode="low">ROH</button>
+          <button type="button" class="mode-btn" data-action="mode" data-mode="high">KLAR</button>
+        </div>
+      </div>
+    </nav>
+  </div>
+
+  <!-- =================================================================
+       8. JAVASCRIPT ('use strict'-IIFE mit zentralem state & Delegation)
+       ================================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* Offizielle 16 C64-Colodore-Farben für die interaktive Matrix */
+      const C64_PALETTE = [
+        { idx: '00', name: 'SCHWARZ',    hex: '#000000', usage: 'Hintergrund, Schatten & Konturen' },
+        { idx: '01', name: 'WEISS',      hex: '#FFFFFF', usage: 'Helle Texte & Glanzlichter' },
+        { idx: '02', name: 'ROT',        hex: '#813338', usage: 'Dunkle Akzente & Zierrahmen' },
+        { idx: '03', name: 'CYAN',       hex: '#75CEC8', usage: 'Cursor, Badges & UI-Akzente' },
+        { idx: '04', name: 'VIOLETT',    hex: '#8E3C97', usage: 'Grafik-Akzente & Spielelemente' },
+        { idx: '05', name: 'GRÜN',       hex: '#56AC4D', usage: 'Landschaften & Statusbalken' },
+        { idx: '06', name: 'BLAU',       hex: '#2E2C9B', usage: 'Standard-Bildschirmfläche' },
+        { idx: '07', name: 'GELB',       hex: '#EDF171', usage: 'Warnhinweise, Zahlen & Highlights' },
+        { idx: '08', name: 'ORANGE',     hex: '#8E5029', usage: 'Warme Rahmen & Hinweisbanner' },
+        { idx: '09', name: 'BRAUN',      hex: '#553800', usage: 'Tasten & Erdtöne' },
+        { idx: '10', name: 'HELLROT',    hex: '#C46C71', usage: 'Farbsaum, LED & Alarm' },
+        { idx: '11', name: 'DUNKELGRAU', hex: '#4A4A4A', usage: 'Tastaturfeld & Monitorgehäuse' },
+        { idx: '12', name: 'MITTELGRAU', hex: '#7B7B7B', usage: 'Funktionstasten & Raster' },
+        { idx: '13', name: 'HELLGRÜN',   hex: '#A9FF9F', usage: 'Start-Aufforderung & Erfolg' },
+        { idx: '14', name: 'HELLBLAU',   hex: '#706DEB', usage: 'C64-Außenrahmen & READY.' },
+        { idx: '15', name: 'HELLGRAU',   hex: '#B2B2B2', usage: 'Brotkasten-Gehäuse & Fließtext' }
+      ];
+
+      /* Zentrales Zustandsobjekt */
+      const state = {
+        currentIndex: 0,
+        totalSlides: 4,
+        crtMode: 'auto', // 'auto' | 'low' | 'high'
+        selectedColorIdx: 6,
+        touchStartX: 0,
+        touchEndX: 0
+      };
+
+      /* DOM-Referenzen */
+      const crtScreen = document.getElementById('crt-screen');
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const dots = Array.from(document.querySelectorAll('.dot-btn'));
+      const modeBtns = Array.from(document.querySelectorAll('.mode-btn'));
+      const btnPrev = document.getElementById('btn-prev');
+      const btnNext = document.getElementById('btn-next');
+      const counterEl = document.getElementById('slide-counter');
+      const announcerEl = document.getElementById('live-announcer');
+      const paletteGrid = document.getElementById('palette-grid');
+      const inspectorCode = document.getElementById('inspector-code');
+      const inspectorUsage = document.getElementById('inspector-usage');
+      const spritePixels = document.getElementById('sprite-pixels');
+
+      /**
+       * Aktualisiert die sichtbare Folie, Steuerleiste und adaptive CRT-Intensität
+       */
+      function render() {
+        slides.forEach((slide, index) => {
+          const isActive = index === state.currentIndex;
+          slide.classList.toggle('is-active', isActive);
+          slide.setAttribute('aria-hidden', String(!isActive));
+        });
+
+        dots.forEach((dot, index) => {
+          const isActive = index === state.currentIndex;
+          dot.classList.toggle('is-active', isActive);
+          dot.setAttribute('aria-selected', String(isActive));
+        });
+
+        modeBtns.forEach((btn) => {
+          btn.classList.toggle('is-active', btn.dataset.mode === state.crtMode);
+        });
+
+        btnPrev.disabled = state.currentIndex === 0;
+        btnNext.disabled = state.currentIndex === state.totalSlides - 1;
+        counterEl.textContent = `FOLIE ${state.currentIndex + 1}/${state.totalSlides}`;
+
+        /* Adaptive CRT-Intensität berechnen */
+        const activeSlide = slides[state.currentIndex];
+        const effectiveDensity = state.crtMode === 'auto'
+          ? (activeSlide.dataset.density || 'high')
+          : state.crtMode;
+        crtScreen.setAttribute('data-crt-effective', effectiveDensity);
+
+        const label = activeSlide.getAttribute('aria-label') || `Folie ${state.currentIndex + 1}`;
+        announcerEl.textContent = `${label} aktiv. CRT-Modus: ${effectiveDensity === 'low' ? 'Roh' : 'Klar'}.`;
+      }
+
+      /**
+       * Wechselt sicher auf eine Ziel-Folie
+       */
+      function goToSlide(index) {
+        const clamped = Math.max(0, Math.min(state.totalSlides - 1, index));
+        if (clamped !== state.currentIndex) {
+          state.currentIndex = clamped;
+          render();
+        }
+      }
+
+      /**
+       * Initialisiert die interaktive 4x4 VIC-II-Farbmatrix auf Folie 2
+       */
+      function buildPaletteMatrix() {
+        if (!paletteGrid) return;
+        const fragment = document.createDocumentFragment();
+
+        C64_PALETTE.forEach((color, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'swatch-btn' + (idx === state.selectedColorIdx ? ' is-selected' : '');
+          btn.style.backgroundColor = color.hex;
+          btn.dataset.action = 'swatch';
+          btn.dataset.colorIdx = String(idx);
+          btn.setAttribute('aria-label', `${color.idx} ${color.name} ${color.hex}`);
+          btn.title = `${color.idx} ${color.name} (${color.hex})`;
+          fragment.appendChild(btn);
+        });
+
+        paletteGrid.appendChild(fragment);
+        updatePaletteInspector(state.selectedColorIdx);
+      }
+
+      /**
+       * Aktualisiert das Vorschaufeld & Pixel-Sprite für die gewählte C64-Farbe
+       */
+      function updatePaletteInspector(idx) {
+        const color = C64_PALETTE[idx];
+        if (!color) return;
+        state.selectedColorIdx = idx;
+
+        inspectorCode.textContent = `${color.idx} ${color.name} · ${color.hex}`;
+        inspectorUsage.textContent = color.usage;
+        spritePixels.setAttribute('fill', color.hex === '#000000' ? '#4A4A4A' : color.hex);
+
+        const swatches = paletteGrid.querySelectorAll('.swatch-btn');
+        swatches.forEach((el) => {
+          el.classList.toggle('is-selected', Number(el.dataset.colorIdx) === idx);
+        });
+      }
+
+      /* Delegierter Click-Listener über data-action */
+      document.addEventListener('click', (event) => {
+        const target = event.target.closest('[data-action]');
+        if (!target) return;
+
+        const action = target.dataset.action;
+        if (action === 'next') {
+          goToSlide(state.currentIndex + 1);
+        } else if (action === 'prev') {
+          goToSlide(state.currentIndex - 1);
+        } else if (action === 'restart') {
+          goToSlide(0);
+        } else if (action === 'goto') {
+          goToSlide(Number(target.dataset.target));
+        } else if (action === 'mode') {
+          state.crtMode = target.dataset.mode;
+          render();
+        } else if (action === 'swatch') {
+          updatePaletteInspector(Number(target.dataset.colorIdx));
+        }
+      });
+
+      /* Hover-Vorschau für die 4x4-Farbpalette */
+      if (paletteGrid) {
+        paletteGrid.addEventListener('mouseover', (event) => {
+          const swatch = event.target.closest('.swatch-btn');
+          if (swatch) {
+            updatePaletteInspector(Number(swatch.dataset.colorIdx));
+          }
+        });
+      }
+
+      /* Tastaturnavigation */
+      document.addEventListener('keydown', (event) => {
+        const tag = event.target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+        switch (event.key) {
+          case 'ArrowRight':
+          case 'PageDown':
+            event.preventDefault();
+            goToSlide(state.currentIndex + 1);
+            break;
+          case ' ':
+            if (tag !== 'BUTTON') {
+              event.preventDefault();
+              goToSlide(state.currentIndex + 1);
+            }
+            break;
+          case 'ArrowLeft':
+          case 'PageUp':
+            event.preventDefault();
+            goToSlide(state.currentIndex - 1);
+            break;
+          case 'Home':
+            event.preventDefault();
+            goToSlide(0);
+            break;
+          case 'End':
+            event.preventDefault();
+            goToSlide(state.totalSlides - 1);
+            break;
+          case '1':
+          case '2':
+          case '3':
+          case '4':
+            goToSlide(Number(event.key) - 1);
+            break;
+          case 'Enter':
+            if (state.currentIndex === 0 && tag !== 'BUTTON') {
+              goToSlide(1);
+            }
+            break;
+          default:
+            break;
+        }
+      });
+
+      /* Touch-Swipe-Unterstützung */
+      crtScreen.addEventListener('touchstart', (event) => {
+        state.touchStartX = event.changedTouches[0].screenX;
+      }, { passive: true });
+
+      crtScreen.addEventListener('touchend', (event) => {
+        state.touchEndX = event.changedTouches[0].screenX;
+        const delta = state.touchEndX - state.touchStartX;
+        if (Math.abs(delta) > 48) {
+          if (delta < 0) {
+            goToSlide(state.currentIndex + 1);
+          } else {
+            goToSlide(state.currentIndex - 1);
+          }
+        }
+      }, { passive: true });
+
+      /* Initialisierung */
+      buildPaletteMatrix();
+      render();
+    }());
+  </script>
+</body>
+</html>
