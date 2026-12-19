@@ -1,0 +1,31 @@
+{
+  "id": "./",
+  "name": "Die Geschichte des C64 — CRT-Präsentation",
+  "short_name": "C64 CRT",
+  "description": "Eine offline nutzbare, CRT-inspirierte Präsentation zur Geschichte des Commodore 64.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "./icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
